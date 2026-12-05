@@ -1,0 +1,35 @@
+version: 1
+unit: envlint
+
+filesystem:
+  read:
+    - "./.env"
+    - "./.env.*"
+    - "./.envlint.schema"
+  write: []
+  create: []
+  delete: []
+  tmpdir: false
+
+network:
+  outbound: []
+  listen: []
+
+env:
+  read:
+    - "NO_COLOR"
+  write: []
+
+subprocess:
+  exec: []
+  ipc: []
+
+system:
+  clock: false
+  random: false
+  hardware: []
+
+observability:
+  stdout: false # stdout is reserved exclusively for Inbound CLI output
+  stderr: true  # operational errors only
+  endpoints: []

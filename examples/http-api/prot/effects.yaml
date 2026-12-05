@@ -1,0 +1,38 @@
+version: 1
+unit: bookmarks-api
+
+filesystem:
+  read: []
+  write: []
+  create: []
+  delete: []
+  tmpdir: false
+
+network:
+  outbound:
+    - "postgres://127.0.0.1:5432/bookmarks"
+  listen:
+    - "tcp://127.0.0.1:8080"
+
+env:
+  read:
+    - "LISTEN_ADDR"
+    - "DATABASE_URL"
+    - "LOG_LEVEL"
+    - "OTEL_EXPORTER_OTLP_ENDPOINT"
+  write: []
+
+subprocess:
+  exec: []
+  ipc: []
+
+system:
+  clock: true   # required for created_at timestamps
+  random: true  # required for UUID generation
+  hardware: []
+
+observability:
+  stdout: false
+  stderr: true  # structured JSON logs
+  endpoints:
+    - "http://localhost:4318/v1/traces"

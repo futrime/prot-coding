@@ -1,0 +1,31 @@
+version: 1
+unit: <unit-name>
+
+filesystem:
+  read: []      # e.g., ["./config/*.toml"]
+  write: []     # e.g., ["./output/report.json"]
+  create: []
+  delete: []
+  tmpdir: false
+
+network:
+  outbound: []  # e.g., ["https://api.example.com:443/v1/*"]
+  listen: []    # e.g., ["tcp://127.0.0.1:8080"]
+
+env:
+  read: []      # e.g., ["LOG_LEVEL"]
+  write: []
+
+subprocess:
+  exec: []      # e.g., ["git"]
+  ipc: []       # e.g., ["unix:///tmp/app.sock"]
+
+system:
+  clock: false
+  random: false
+  hardware: []
+
+observability:
+  stdout: false # true ONLY if stdout is used for logs, not data
+  stderr: true  # e.g., structured logs / error messages
+  endpoints: [] # e.g., ["http://localhost:4318/v1/traces"]
