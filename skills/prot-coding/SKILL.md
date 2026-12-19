@@ -1,19 +1,22 @@
 ---
 name: prot-coding
-description: Enforce Protocol Coding (prot coding) — strict black-box development governed solely by standard-compliant interface protocols and an outbound effect manifest under `prot/`. Use for ALL design, implementation, refactoring, and verification tasks.
+description: Enforce Protocol Coding (prot coding) — strict black-box Spec Coding governed solely by machine-validatable Inbound interface protocols, EARS/BDD Behavioral contracts (`prot/behavior.md`), and a default-deny Outbound effect manifest (`prot/effects.yaml`) under `prot/`. Use for ALL design, implementation, refactoring, and verification tasks.
 ---
 
-# Protocol Coding (`prot coding`)
+# Protocol Coding (`prot coding`) — Strict Black-Box Spec Coding
 
 ## 1. Core Axioms
-1. **`prot/` as Sole Truth:** The `prot/` directory (at repo root or module root) is the single source of truth. It defines ONLY two orthogonal boundaries: **Inbound** (standard-compliant interface specifications) and **Outbound** (`prot/effects.yaml`).
-2. **Black-Box Interior:** Everything outside `prot/`—internal architecture, module layout, algorithms, data structures, and refactoring—is 100% unconstrained and at your discretion.
-3. **Strict Standard Enforcement:** Every requirement in `prot/` is binding (RFC 2119). Undocumented interface behavior is a bug; unwhitelisted external effects are boundary violations.
+1. **`prot/` as Sole Truth:** The `prot/` directory (at repo root or module root) is the single live source of truth (spec-anchored). It governs ONLY the external boundary across three orthogonal planes:
+   - **Inbound Shape (`prot/*`):** Industry-standard, machine-validatable interface contracts.
+   - **Behavioral Contract (`prot/behavior.md`):** Strict EARS requirements, `GIVEN/WHEN/THEN` scenarios, universal invariants, and explicit `Out of Scope` boundaries.
+   - **Outbound Effects (`prot/effects.yaml`):** Default-deny side-effect whitelist validated by JSON Schema.
+2. **Black-Box Interior:** Everything outside `prot/`—internal architecture, module layout, algorithms, data structures, and refactoring—is 100% unconstrained. NEVER write internal design docs (`design.md`, class diagrams, file layouts) into `prot/`.
+3. **Machine-Enforced Discipline:** Every requirement in `prot/` is binding (RFC 2119). Specs are validated before coding, tests are written black-box from `prot/` before implementation, and undocumented behavior or unwhitelisted effects are hard failures.
 
-## 2. Canonical `prot/` Structure & Interface Standards
-Every Inbound interface MUST be written in the mainstream industry standard for its category—NEVER ad-hoc prose.
+## 2. Canonical `prot/` Structure & Standards
+Every external surface MUST use the mainstream industry standard for its category—NEVER ad-hoc prose.
 
-| Surface | Mandatory Standard | Canonical Path in `prot/` |
+| Plane / Surface | Mandatory Standard | Canonical Path in `prot/` |
 | :--- | :--- | :--- |
 | **CLI** | POSIX `man` page (`roff`/`mdoc` or `scdoc`) with strict sections: `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`, `EXIT STATUS`, `ENVIRONMENT`, `FILES`, `EXAMPLES` | `prot/<cmd>.1` (or `.1.scd`) |
 | **HTTP / REST API** | OpenAPI 3.1+ | `prot/openapi.yaml` |
@@ -21,78 +24,116 @@ Every Inbound interface MUST be written in the mainstream industry standard for 
 | **JSON-RPC** | OpenRPC 1.3+ | `prot/openrpc.yaml` (or `.json`) |
 | **gRPC / Binary RPC** | Protocol Buffers (`proto3`) | `prot/*.proto` |
 | **GraphQL** | GraphQL SDL | `prot/schema.graphql` |
-| **SDK / Library** | Language-native canonical interface spec + standard doc comments (`.d.ts` for TS/JS, `.pyi` for Python, `.h` + Doxygen for C/C++, `*.wit` for Wasm, public trait/interface definitions for Rust/Go/C#/Java) | `prot/sdk/<name>.<ext>` |
-| **External Persistent Data** | JSON Schema / SQL DDL / Protobuf (required ONLY if read by external tools or persisted across versions) | `prot/schemas/*` |
-| **Outbound Side Effects** | Effect Manifest YAML (Mandatory for every unit) | `prot/effects.yaml` |
+| **SDK / Library** | Language-native interface stubs + doc comments (`.d.ts`, `.pyi`, `.h`, `*.wit`, public traits/interfaces) | `prot/sdk/<name>.<ext>` |
+| **External Persistent Data** | JSON Schema / SQL DDL / Protobuf (ONLY if externally read or persisted across versions) | `prot/schemas/*` |
+| **Behavioral Semantics** | EARS + RFC 2119 + `GIVEN/WHEN/THEN` + Invariants + Out of Scope (Mandatory) | `prot/behavior.md` |
+| **Outbound Side Effects** | Default-Deny Effect Manifest YAML conforming to `schemas/effects.schema.json` bundled with this skill (Mandatory) | `prot/effects.yaml` |
+| **Spec Change Proposal** | Structured Delta (`ADDED`/`MODIFIED`/`REMOVED`/`RENAMED` + Compatibility) (Transient) | `prot/changes/<change-id>/delta.md` |
 
 ## 3. Inbound Protocol Rules
-- **Exact Fidelity:** Signatures, CLI flags, schemas, return payloads, exit codes, and error structures MUST match the standard specs in `prot/` verbatim.
-- **Zero Undocumented Surface:** You MUST NOT add unrequested flags, hidden endpoints, implicit fallbacks, or "helpful" extra behaviors absent from `prot/`.
-- **Invariants & Errors:** All declared invariants (idempotency, concurrency, ordering, resource bounds) and error contracts MUST be upheld. Do NOT leak internal stack traces unless explicitly permitted by the spec.
-- **Machine-Validatable First:** Whenever a spec format supports schema validation (OpenAPI, AsyncAPI, OpenRPC, JSON Schema, Protobuf, type stubs), the spec MUST pass its standard validator cleanly.
+- **Exact Fidelity:** Signatures, CLI flags, schemas, return payloads, exit codes, and error structures MUST match Inbound specs in `prot/` verbatim.
+- **Zero Undocumented Surface:** You MUST NOT add unrequested flags, hidden endpoints, extra JSON fields, implicit fallbacks, or "helpful" behaviors absent from `prot/`.
+- **Machine-Validatable First:** Whenever an Inbound format supports schema validation (OpenAPI, AsyncAPI, OpenRPC, JSON Schema, Protobuf, type stubs), the spec MUST pass its standard validator cleanly.
 
-## 4. Outbound Effects Rules (`prot/effects.yaml` — Default-Deny)
-All external interactions are **FORBIDDEN BY DEFAULT**. Code may ONLY touch resources explicitly whitelisted in `prot/effects.yaml` across six surfaces:
-1. **Filesystem:** Exact paths/globs and modes (`read`, `write`, `create`, `delete`). Temp files outside whitelisted paths are forbidden unless `tmpdir` is explicitly allowed.
-2. **Network:** Exact protocols, hosts/domains, ports, and direction (`outbound` / `listen`).
-3. **Environment:** Exact env var names (`read` / `write`). Reading unlisted env vars (including implicit proxy/config vars) is forbidden.
-4. **Subprocesses & IPC:** Exact executables/commands, signals, or sockets permitted.
-5. **System & Non-Determinism:** Explicit allowance for clock, randomness, or hardware access when contractually relevant.
-6. **Observability:** Explicit channels for logs, metrics, or traces. NEVER write debug logs to `stdout` if `stdout` is an Inbound data interface.
+## 4. Behavioral Specification Rules (`prot/behavior.md`)
+`prot/behavior.md` captures observable semantics that interface shapes alone cannot express (business rules, state transitions, idempotency, error semantics, invariants, and negative boundaries).
 
-### Canonical `prot/effects.yaml` Schema
-Unused surfaces MUST be explicitly set to `[]` or `false` (never omitted):
+### Required Sections
+1. `## Purpose`: Concise external responsibility (zero internal architecture references).
+2. `## Out of Scope`: At least one explicit `- `OOS-001`: ...` entry stating what the unit MUST NOT do.
+3. `## Requirements`: Atomic behavioral rules (`### Requirement: REQ-<DOMAIN>-<NNN> <Title>`).
+4. `## Invariants`: Universal properties (`### Invariant: INV-<DOMAIN>-<NNN> <Title>`).
 
-```yaml
-version: 1
-unit: <unit-name>
+### Strict EARS + RFC 2119 Grammar
+Every requirement and invariant normative statement MUST:
+- Use an RFC 2119 hard keyword (`SHALL` / `SHALL NOT` / `MUST` / `MUST NOT`; avoid vague `SHOULD`/`MAY`).
+- Match one of the 5 **EARS** patterns:
+  - **Ubiquitous:** `The <unit> SHALL <response>.`
+  - **Event-driven:** `WHEN <trigger>, the <unit> SHALL <response>.`
+  - **State-driven:** `WHILE <state>, the <unit> SHALL <response>.`
+  - **Unwanted behavior:** `IF <condition>, THEN the <unit> SHALL <response>.`
+  - **Optional feature:** `WHERE <feature>, the <unit> SHALL <response>.`
+- State **one atomic observable behavior** in ≤ 500 characters. Split compound requirements.
+- Contain **zero ambiguous/unverifiable terms** (`gracefully`, `properly`, `fast`, `efficiently`, `user-friendly`, `etc.`, `and/or`, `TBD`, `TODO`).
 
-filesystem:
-  read: []      # e.g., ["./config/*.toml"]
-  write: []     # e.g., ["./output/report.json"]
-  create: []
-  delete: []
-  tmpdir: false
+### Mandatory Scenarios (`GIVEN / WHEN / THEN`)
+- Every `### Requirement:` MUST have at least one `#### Scenario: <Title>` (exact 4 `#`s).
+- Every Scenario MUST include at least one `- **WHEN**` (and optional `- **GIVEN**`) step and at least one `- **THEN**` verifiable outcome (`- **AND**` for additional clauses).
+- Cover error, empty, and boundary cases—not only the happy path.
 
-network:
-  outbound: []  # e.g., ["https://api.example.com:443/v1/*"]
-  listen: []    # e.g., ["tcp://127.0.0.1:8080"]
+### Formal Invariants & PBT Binding
+Every `### Invariant: INV-<DOMAIN>-<NNN> <Title>` MUST declare:
+- `- **Category:**` one of `format`, `boundary`, `idempotency`, `integrity`, `ordering`, `security`, `determinism`.
+- `- **Verification:**` one of `pbt` (Property-Based Testing across randomized inputs), `contract` (schema/contract validator), or `formal` (model/SMT check).
 
-env:
-  read: []      # e.g., ["LOG_LEVEL"]
-  write: []
+## 5. Outbound Effects Rules (`prot/effects.yaml` — Default-Deny)
+All external interactions are **FORBIDDEN BY DEFAULT**. Code may ONLY touch resources explicitly whitelisted in `prot/effects.yaml` across six surfaces (validated against this skill's bundled `schemas/effects.schema.json`):
+1. **Filesystem (`read`, `write`, `create`, `delete`, `tmpdir`):** Exact paths/globs and modes. No temp files unless `tmpdir: true`.
+2. **Network (`outbound`, `listen`):** Explicit URI schemes, hosts, ports, and paths (e.g., `https://api.example.com:443/v1/*`, `tcp://127.0.0.1:8080`).
+3. **Environment (`read`, `write`):** Exact uppercase env var names (`^[A-Z_][A-Z0-9_]*$`). Implicit config/proxy env reads are forbidden.
+4. **Subprocesses & IPC (`exec`, `ipc`):** Exact executables and URI-schemed sockets/pipes (e.g., `unix:///tmp/app.sock`).
+5. **System & Non-Determinism (`clock`, `random`, `hardware`):** Explicit opt-in for wall-clock time, randomness, or hardware access.
+6. **Observability (`stdout`, `stderr`, `endpoints`):** Explicit logging/telemetry sinks. NEVER set `stdout: true` for logs if `stdout` is an Inbound data interface.
 
-subprocess:
-  exec: []      # e.g., ["git"]
-  ipc: []       # e.g., ["unix:///tmp/app.sock"]
+Unused surfaces MUST be explicitly `[]` or `false`—never omitted. Unknown keys are forbidden.
 
-system:
-  clock: false
-  random: false
-  hardware: []
+## 6. Spec Evolution Governance (Clarify Gate & Delta Protocol)
 
-observability:
-  stdout: false # true ONLY if stdout is used for logs, not data
-  stderr: true  # e.g., structured logs / error messages
-  endpoints: [] # e.g., ["http://localhost:4318/v1/traces"]
-```
+### Clarify & Ambiguity Gate (Before Drafting or Changing `prot/`)
+Before writing initial specs or proposing a Delta, explicitly resolve ambiguities across:
+1. Exact error responses, status/exit codes, and state-preservation guarantees on failure.
+2. Input limits, bounds, ordering, idempotency, and determinism expectations.
+3. Explicit `Out of Scope` exclusions (`OOS-NNN`).
+4. Minimal required Outbound effects in `prot/effects.yaml`.
 
-## 5. Execution Protocol
+If user intent leaves any of these ambiguous, **STOP and ask clarifying questions** rather than guessing.
 
-Follow this exact sequence for every task:
-1. **Load & Validate `prot/`:** Read all relevant Inbound specs and `prot/effects.yaml`.
-   - If `prot/` or `prot/effects.yaml` does not exist: **STOP.** Draft the standard-compliant Inbound spec(s) and `prot/effects.yaml`, and wait for user approval before writing implementation code.
-2. **Boundary Feasibility Check:** Verify that the task can be completed strictly within `prot/`.
-   - **Stop on Breach:** If fulfilling the task requires altering any Inbound spec, adding undocumented behavior, or touching an unwhitelisted external resource, **STOP IMMEDIATELY.** Do NOT improvise workarounds or silently expand scope. Report the exact conflict and propose a diff to `prot/` for user approval.
-3. **Black-Box Implementation:** Implement or refactor freely inside the boundary. Never leak internal implementation details into `prot/`.
-4. **Black-Box & Protocol Verification:**
-   - Validate Inbound compliance exclusively through the public interface and standard schema/contract validators.
-   - Audit all code paths and introduced third-party dependencies for zero out-of-scope Outbound effects.
-   - Prefer black-box acceptance tests derived directly from `prot/` over white-box tests coupled to internal structure.
+### Delta Protocol (`prot/changes/<change-id>/delta.md`)
+NEVER edit existing `prot/` specs directly without approval. Propose every contract change via `prot/changes/<change-id>/delta.md` containing:
+1. `## Compatibility`: `- **Level:**` (`non-breaking` | `additive` | `breaking`) and `- **Migration:**` (mandatory non-empty caller guidance when `breaking`).
+2. `## Inbound Contract Diff` and `## Outbound Effects Diff`.
+3. Structured delta sections (include only what changes):
+   - `## ADDED Requirements` / `## ADDED Invariants` (new unique IDs)
+   - `## MODIFIED Requirements` / `## MODIFIED Invariants` (existing IDs with FULL updated text & scenarios)
+   - `## REMOVED Requirements` / `## REMOVED Invariants` (existing IDs with `- **Reason:**` and migration)
+   - `## RENAMED Requirements` (`- **FROM:**` / `- **TO:**` pairs keeping the same ID)
 
-## 6. Hard Prohibitions
+After user approval and passing verification, apply the delta to `prot/` and delete `prot/changes/<change-id>/` so `prot/` remains the single clean live truth.
 
-- NEVER modify any file in `prot/` without explicit user approval.
-- NEVER weaken or alter `prot/` to fit buggy or convenient implementation behavior.
-- NEVER write ad-hoc Markdown prose where a formal standard in Section 2 applies.
-- NEVER introduce a dependency that performs unwhitelisted Outbound effects (e.g., telemetry, auto-update checks, reading global config files).
+## 7. Five-Gate Execution Protocol
+
+Execute these 5 gates in strict order for every task:
+
+1. **Gate 1 — Load, Clarify & Validate `prot/`:**
+   - Read all Inbound specs, `prot/behavior.md`, and `prot/effects.yaml`.
+   - If `prot/` is missing or incomplete: run the **Clarify Gate**, draft all required `prot/` files, run this skill's bundled validator (`python3 <skill-dir>/scripts/prot_validate.py prot/`), and **STOP** for explicit user approval before writing implementation code.
+   - Run the bundled validator (`python3 <skill-dir>/scripts/prot_validate.py prot/`) and Inbound schema validators. Exit code MUST be `0`.
+
+2. **Gate 2 — Boundary Feasibility & Delta Gate:**
+   - Verify the task can be satisfied strictly within `prot/`.
+   - **Stop on Breach:** If fulfilling the task requires changing an Inbound contract, adding/modifying/removing behavior, or touching an unwhitelisted external resource, **STOP IMMEDIATELY.** Write `prot/changes/<change-id>/delta.md`, validate it (`python3 <skill-dir>/scripts/prot_validate.py prot/ --delta ...`), and wait for explicit user approval.
+
+3. **Gate 3 — Failing-Test-First Black-Box Gate (Information Hiding):**
+   - **BEFORE writing or modifying implementation code**, author black-box acceptance tests derived **solely from `prot/`** (never mirror internal implementation structure):
+     - Tag every test case with the exact `REQ-*` ID(s) it verifies.
+     - For every `INV-*` marked `Verification: pbt`, write a Property-Based Test exercising randomized bounded inputs (target ≥ 100 trials per property) tagged with `INV-*`.
+   - Run the newly added/updated black-box tests and confirm they **fail** for the expected missing/changed behavior before implementing.
+
+4. **Gate 4 — Black-Box Implementation & Outbound Audit:**
+   - Implement or refactor freely inside the black-box interior to satisfy all tests and contracts.
+   - Audit all written code paths and newly introduced third-party dependencies to confirm zero unwhitelisted Outbound effects (no hidden telemetry, update checks, env lookups, or temp files).
+
+5. **Gate 5 — Verification, Traceability & Reverse-Gap Gate:**
+   - Run Inbound contract validators (OpenAPI, Protobuf, man, typecheck, etc.).
+   - Run `python3 <skill-dir>/scripts/prot_validate.py prot/ --tests <blackbox-tests-dir>` and require **100% `REQ-*` / `INV-*` traceability** and **0 orphan trace tags**.
+   - Run the full black-box acceptance + PBT test suite and require 100% pass.
+   - Run a **Reverse-Gap Check**: confirm no public endpoint, CLI flag, output field, or behavior exists in code without a corresponding entry in `prot/`.
+   - Report concrete verification evidence (commands executed, pass/fail counts, and traceability coverage) when finishing.
+
+## 8. Hard Prohibitions
+- NEVER modify any file in `prot/` without explicit user approval (and a validated `delta.md` for existing units).
+- NEVER weaken `prot/` or delete/relax black-box assertions to fit buggy implementation code.
+- NEVER leak internal classes, file paths, or algorithms into `prot/`.
+- NEVER write implementation code before Gate 1 (valid `prot/`) and Gate 3 (failing black-box tests from `prot/`) pass.
+- NEVER write ad-hoc prose where a formal standard in Section 2 or EARS/BDD syntax in Section 4 applies.
+- NEVER introduce a dependency that performs unwhitelisted Outbound effects.
