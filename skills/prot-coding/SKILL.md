@@ -27,7 +27,7 @@ Every external surface MUST use the mainstream industry standard for its categor
 | **SDK / Library** | Language-native interface stubs + doc comments (`.d.ts`, `.pyi`, `.h`, `*.wit`, public traits/interfaces) | `prot/sdk/<name>.<ext>` |
 | **External Persistent Data** | JSON Schema / SQL DDL / Protobuf (ONLY if externally read or persisted across versions) | `prot/schemas/*` |
 | **Behavioral Semantics** | EARS + RFC 2119 + `GIVEN/WHEN/THEN` + Invariants + Out of Scope (Mandatory) | `prot/behavior.md` |
-| **Outbound Side Effects** | Default-Deny Effect Manifest YAML conforming to `schemas/effects.schema.json` (Mandatory) | `prot/effects.yaml` |
+| **Outbound Side Effects** | Default-Deny Effect Manifest YAML conforming to `schemas/effects.schema.json` bundled with this skill (Mandatory) | `prot/effects.yaml` |
 | **Spec Change Proposal** | Structured Delta (`ADDED`/`MODIFIED`/`REMOVED`/`RENAMED` + Compatibility) (Transient) | `prot/changes/<change-id>/delta.md` |
 
 ## 3. Inbound Protocol Rules
@@ -67,7 +67,7 @@ Every `### Invariant: INV-<DOMAIN>-<NNN> <Title>` MUST declare:
 - `- **Verification:**` one of `pbt` (Property-Based Testing across randomized inputs), `contract` (schema/contract validator), or `formal` (model/SMT check).
 
 ## 5. Outbound Effects Rules (`prot/effects.yaml` — Default-Deny)
-All external interactions are **FORBIDDEN BY DEFAULT**. Code may ONLY touch resources explicitly whitelisted in `prot/effects.yaml` across six surfaces (validated against `schemas/effects.schema.json`):
+All external interactions are **FORBIDDEN BY DEFAULT**. Code may ONLY touch resources explicitly whitelisted in `prot/effects.yaml` across six surfaces (validated against this skill's bundled `schemas/effects.schema.json`):
 1. **Filesystem (`read`, `write`, `create`, `delete`, `tmpdir`):** Exact paths/globs and modes. No temp files unless `tmpdir: true`.
 2. **Network (`outbound`, `listen`):** Explicit URI schemes, hosts, ports, and paths (e.g., `https://api.example.com:443/v1/*`, `tcp://127.0.0.1:8080`).
 3. **Environment (`read`, `write`):** Exact uppercase env var names (`^[A-Z_][A-Z0-9_]*$`). Implicit config/proxy env reads are forbidden.
@@ -106,12 +106,12 @@ Execute these 5 gates in strict order for every task:
 
 1. **Gate 1 — Load, Clarify & Validate `prot/`:**
    - Read all Inbound specs, `prot/behavior.md`, and `prot/effects.yaml`.
-   - If `prot/` is missing or incomplete: run the **Clarify Gate**, draft all required `prot/` files, run `prot_validate.py prot/`, and **STOP** for explicit user approval before writing implementation code.
-   - Run the machine validator (`python3 tools/prot_validate.py prot/` or project path) and Inbound schema validators. Exit code MUST be `0`.
+   - If `prot/` is missing or incomplete: run the **Clarify Gate**, draft all required `prot/` files, run this skill's bundled validator (`python3 <skill-dir>/scripts/prot_validate.py prot/`), and **STOP** for explicit user approval before writing implementation code.
+   - Run the bundled validator (`python3 <skill-dir>/scripts/prot_validate.py prot/`) and Inbound schema validators. Exit code MUST be `0`.
 
 2. **Gate 2 — Boundary Feasibility & Delta Gate:**
    - Verify the task can be satisfied strictly within `prot/`.
-   - **Stop on Breach:** If fulfilling the task requires changing an Inbound contract, adding/modifying/removing behavior, or touching an unwhitelisted external resource, **STOP IMMEDIATELY.** Write `prot/changes/<change-id>/delta.md`, validate it (`prot_validate.py prot/ --delta ...`), and wait for explicit user approval.
+   - **Stop on Breach:** If fulfilling the task requires changing an Inbound contract, adding/modifying/removing behavior, or touching an unwhitelisted external resource, **STOP IMMEDIATELY.** Write `prot/changes/<change-id>/delta.md`, validate it (`python3 <skill-dir>/scripts/prot_validate.py prot/ --delta ...`), and wait for explicit user approval.
 
 3. **Gate 3 — Failing-Test-First Black-Box Gate (Information Hiding):**
    - **BEFORE writing or modifying implementation code**, author black-box acceptance tests derived **solely from `prot/`** (never mirror internal implementation structure):
@@ -125,7 +125,7 @@ Execute these 5 gates in strict order for every task:
 
 5. **Gate 5 — Verification, Traceability & Reverse-Gap Gate:**
    - Run Inbound contract validators (OpenAPI, Protobuf, man, typecheck, etc.).
-   - Run `prot_validate.py prot/ --tests <blackbox-tests-dir>` and require **100% `REQ-*` / `INV-*` traceability** and **0 orphan trace tags**.
+   - Run `python3 <skill-dir>/scripts/prot_validate.py prot/ --tests <blackbox-tests-dir>` and require **100% `REQ-*` / `INV-*` traceability** and **0 orphan trace tags**.
    - Run the full black-box acceptance + PBT test suite and require 100% pass.
    - Run a **Reverse-Gap Check**: confirm no public endpoint, CLI flag, output field, or behavior exists in code without a corresponding entry in `prot/`.
    - Report concrete verification evidence (commands executed, pass/fail counts, and traceability coverage) when finishing.

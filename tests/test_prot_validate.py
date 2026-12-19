@@ -1,4 +1,4 @@
-"""Unit tests for `tools/prot_validate.py`."""
+"""Unit tests for `skills/prot-coding/scripts/prot_validate.py`."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "tools"))
+SKILL_DIR = REPO_ROOT / "skills" / "prot-coding"
+sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
 import prot_validate as pv  # noqa: E402
 
@@ -222,7 +223,7 @@ class TestBehaviorValidation(unittest.TestCase):
             self.assertIn("INBOUND_MAN_SECTIONS", {i.code for i in report2.errors})
 
     def test_effects_json_schema_is_valid_json(self) -> None:
-        schema = json.loads((REPO_ROOT / "schemas/effects.schema.json").read_text(encoding="utf-8"))
+        schema = json.loads((SKILL_DIR / "schemas/effects.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["properties"]["version"]["const"], 1)
         self.assertFalse(schema["additionalProperties"])
 
