@@ -2,38 +2,41 @@
 
 > **AI Agents:** To configure Protocol Coding in your working repository, read and execute [`BOOTSTRAP.md`](BOOTSTRAP.md).
 
-**Protocol Coding** is a strict black-box development methodology designed to replace **Spec Coding**.
+**Protocol Coding** is a **strict black-box Spec Coding** methodology.
 
-Instead of writing sprawling, ad-hoc prose specs that drift from reality and leak internal architecture, Protocol Coding governs every software unit through a single directory—`prot/`—that defines **only two orthogonal boundaries**:
+Mainstream Spec-Driven Development (SDD) tools (Spec Kit, OpenSpec, Kiro, BMAD) proved that specs must anchor AI coding—yet prose specs still suffer from interface drift, leaked internal architecture (`design.md`/`plan.md`), unbounded side effects, and prompt-only enforcement.
 
-1. **Inbound (`prot/*`):** Industry-standard, machine-validatable interface specifications (POSIX `man`, OpenAPI, AsyncAPI, OpenRPC, Protobuf, GraphQL SDL, native SDK stubs, external schemas).
-2. **Outbound (`prot/effects.yaml`):** A default-deny manifest explicitly whitelisting every external side effect the unit is allowed to perform.
+Protocol Coding fuses the best of industry SDD standards (**EARS**, **RFC 2119**, **BDD `GIVEN/WHEN/THEN`**, **OpenSpec Deltas**, **PBT invariants**, **ISO 29148 traceability**) with a strict black-box boundary under a single directory—`prot/`—governing **only three orthogonal planes**:
 
-Everything outside `prot/` is an unconstrained **black-box interior**.
+1. **Inbound Shape (`prot/*`):** Industry-standard, machine-validatable interface specifications (POSIX `man`, OpenAPI, AsyncAPI, OpenRPC, Protobuf, GraphQL SDL, native SDK stubs, external schemas).
+2. **Behavioral Contract (`prot/behavior.md`):** Strict, machine-lintable EARS requirements (`REQ-*`), `GIVEN/WHEN/THEN` scenarios, universal invariants (`INV-*` bound to PBT/contract checks), and explicit `Out of Scope` (`OOS-*`) boundaries.
+3. **Outbound Effects (`prot/effects.yaml`):** A JSON-Schema-validated, default-deny manifest explicitly whitelisting every external side effect the unit is allowed to perform.
 
----
-
-## Why Replace Spec Coding?
-
-Spec Coding asks humans and AI agents to write natural-language documents describing how a feature should work, then generate code from those documents. In practice, Spec Coding fails in four structural ways:
-
-| Dimension | Spec Coding (Ad-Hoc Prose) | Protocol Coding (`prot/`) |
-| :--- | :--- | :--- |
-| **Contract Format** | Free-form Markdown prose | Industry-standard, machine-validatable specs |
-| **Internal Coupling** | Frequently prescribes classes, files, and algorithms | Strict black-box interior; 100% unconstrained refactoring |
-| **Side Effects** | Implicit and unbounded (hidden env reads, telemetry, temp files) | Default-deny whitelist in `prot/effects.yaml` |
-| **Verification** | Subjective review against ambiguous text | Contract validators + black-box acceptance tests |
-| **Scope Creep** | Agents invent "helpful" undocumented flags and fallbacks | Zero undocumented surface; boundary breaches are hard failures |
-
-When an AI coding agent works under Spec Coding, it spends effort reconciling prose ambiguity and often violates unspoken operational constraints. Under Protocol Coding, the boundary is crisp, formal, and auditable—while the agent retains complete freedom inside the black box.
+Everything outside `prot/` remains a **100% unconstrained black-box interior**—zero `design.md`, zero internal class diagrams, zero refactoring lock-in.
 
 ---
 
-## The Two Orthogonal Boundaries
+## Why Protocol Coding vs. Conventional Spec Coding?
+
+| Dimension | Ad-Hoc Spec Coding | Mainstream SDD (Spec Kit / Kiro / OpenSpec) | Protocol Coding (`prot/`) |
+| :--- | :--- | :--- | :--- |
+| **Interface Contract** | Free-form Markdown prose | Usually Markdown descriptions | Mandatory industry standards (OpenAPI, man, Protobuf, WIT…) |
+| **Behavioral Semantics** | Ambiguous prose | EARS / BDD scenarios | Strict machine-linted EARS + RFC 2119 + `GIVEN/WHEN/THEN` + Invariants + `Out of Scope` |
+| **Internal Coupling** | Leaks classes & files | Often adds `design.md` / `plan.md` | **Strict black-box interior**; 100% unconstrained architecture & refactoring |
+| **Side Effects** | Implicit & unbounded | Unspecified | **Default-deny whitelist** in `prot/effects.yaml` + JSON Schema |
+| **Change Governance** | Ad-hoc edits | Delta specs (OpenSpec) | Approved `delta.md` (`ADDED`/`MODIFIED`/`REMOVED`/`RENAMED` + Compatibility) |
+| **Enforcement** | Subjective review | Mix of prompts & linters | **5-Gate Execution** + `tools/prot_validate.py` + Failing-Test-First + 100% `REQ`/`INV` traceability |
+
+---
+
+## The Strict Black-Box Architecture
 
 ```text
-                Inbound (Standard Specs)
+               Inbound Shape (Standard Specs)
         CLI / HTTP / RPC / Events / SDK / Schemas
+                          +
+         Behavioral Contract (prot/behavior.md)
+      EARS + GIVEN/WHEN/THEN + Invariants + Out of Scope
                           │
                           ▼
                ┌─────────────────────┐
@@ -46,7 +49,7 @@ When an AI coding agent works under Spec Coding, it spends effort reconciling pr
         FS / Network / Env / Subprocess / System / Obs
 ```
 
-### 1. Inbound — Standard Interface Protocols (`prot/*`)
+### 1. Inbound Shape — Standard Interface Protocols (`prot/*`)
 
 Every public surface **MUST** use the mainstream industry standard for its category—never ad-hoc prose:
 
@@ -60,26 +63,59 @@ Every public surface **MUST** use the mainstream industry standard for its categ
 | **GraphQL** | GraphQL SDL | `prot/schema.graphql` |
 | **SDK / Library** | Language-native stubs + doc comments (`.d.ts`, `.pyi`, `.h`, `.wit`, traits/interfaces) | `prot/sdk/<name>.<ext>` |
 | **External Persistent Data** | JSON Schema / SQL DDL / Protobuf (only if externally read or persisted across versions) | `prot/schemas/*` |
-| **Outbound Side Effects** | Effect Manifest YAML (mandatory for every unit) | `prot/effects.yaml` |
 
-### 2. Outbound — Default-Deny Effects (`prot/effects.yaml`)
+### 2. Behavioral Contract (`prot/behavior.md`)
 
-All external interactions are **forbidden by default**. A unit may only touch resources explicitly whitelisted across six surfaces:
+Interface schemas define *shape*, not *semantics*. `prot/behavior.md` defines observable behavior without leaking internals:
 
-- **Filesystem:** Exact paths/globs and modes (`read`, `write`, `create`, `delete`, `tmpdir`).
-- **Network:** Exact protocols, hosts, ports, and direction (`outbound`, `listen`).
-- **Environment:** Exact environment variable names (`read`, `write`).
-- **Subprocesses & IPC:** Exact executables, signals, or sockets (`exec`, `ipc`).
-- **System & Non-Determinism:** Explicit opt-in for `clock`, `random`, and `hardware`.
-- **Observability:** Explicit `stdout`, `stderr`, and telemetry `endpoints`.
+- **`## Purpose`** & **`## Out of Scope` (`OOS-NNN`)**: Explicit responsibility and negative boundaries.
+- **`## Requirements` (`REQ-<DOMAIN>-<NNN>`)**: Atomic (≤ 500 chars) **EARS** statements (`The ...`, `WHEN ...`, `WHILE ...`, `IF ... THEN ...`, `WHERE ...`) with RFC 2119 hard keywords (`SHALL`/`MUST`), zero vague words (`gracefully`, `properly`, `fast`, `etc.`, `TBD`), and mandatory `#### Scenario:` **GIVEN / WHEN / THEN** acceptance cases.
+- **`## Invariants` (`INV-<DOMAIN>-<NNN>`)**: Universal properties tagged with category (`format`, `boundary`, `idempotency`, `integrity`, `ordering`, `security`, `determinism`) and verification mode (`pbt`, `contract`, `formal`).
 
-Any unused surface must be set explicitly to `[]` or `false`—never omitted.
+### 3. Outbound Effects (`prot/effects.yaml` — Default-Deny)
 
-### 3. Execution Discipline
+All external interactions are **forbidden by default** and validated against [`schemas/effects.schema.json`](schemas/effects.schema.json) across six surfaces:
 
-- **`prot/` is immutable without explicit user approval.** Agents never weaken a protocol to fit buggy code.
-- **Stop on breach.** If a task requires changing an Inbound contract or touching an unwhitelisted resource, the agent stops immediately and proposes a diff to `prot/`.
-- **Black-box verification.** Acceptance tests are derived from `prot/`, not coupled to internal structure.
+- **Filesystem:** `read`, `write`, `create`, `delete`, `tmpdir`
+- **Network:** `outbound`, `listen` (explicit URI schemes)
+- **Environment:** `read`, `write` (exact uppercase env var names)
+- **Subprocesses & IPC:** `exec`, `ipc`
+- **System & Non-Determinism:** `clock`, `random`, `hardware`
+- **Observability:** `stdout`, `stderr`, `endpoints`
+
+Unused surfaces must be set explicitly to `[]` or `false`—never omitted.
+
+### 4. Delta Governance & Five-Gate Execution
+
+1. **Gate 1 — Clarify & Validate `prot/`:** Resolve ambiguities first; `tools/prot_validate.py prot/` must exit `0` before any coding.
+2. **Gate 2 — Boundary Check & Delta Approval:** Never edit existing `prot/` silently. Any boundary change requires a validated `prot/changes/<change-id>/delta.md` (`ADDED`/`MODIFIED`/`REMOVED`/`RENAMED` + `Compatibility` level & migration) and explicit user approval.
+3. **Gate 3 — Failing-Test-First Black-Box Gate:** Derive black-box acceptance tests (`REQ-*`) and Property-Based Tests (`INV-*`) solely from `prot/` and confirm they fail before implementing.
+4. **Gate 4 — Black-Box Implementation & Outbound Audit:** Implement freely inside the interior; verify zero unwhitelisted side effects across code and dependencies.
+5. **Gate 5 — Traceability, Reverse-Gap & Verification Evidence:** Require 100% `REQ-*`/`INV-*` test traceability, 0 orphan trace tags, clean Inbound contract validation, and zero undocumented public surface.
+
+---
+
+## Machine Validator (`tools/prot_validate.py`)
+
+Zero external dependencies (Python 3.9+ stdlib only):
+
+```bash
+# Validate Inbound specs, prot/effects.yaml, prot/behavior.md, and any active deltas
+python3 tools/prot_validate.py examples/cli-tool/prot --strict-warnings
+python3 tools/prot_validate.py examples/http-api/prot --strict-warnings
+
+# Enforce 100% REQ/INV traceability against your black-box test suite
+python3 tools/prot_validate.py prot/ --tests tests/blackbox
+
+# Validate a standalone Delta proposal and emit machine-readable JSON for CI
+python3 tools/prot_validate.py prot/ --delta prot/changes/add-tag-delete/delta.md --json
+```
+
+Run the validator's own test suite:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ---
 
@@ -93,23 +129,19 @@ Point your coding agent (Cursor, Claude Code, Codex, etc.) at this repository an
 Read this Protocol Coding repository (start with BOOTSTRAP.md) and configure Protocol Coding in my current project.
 ```
 
-The agent will automatically install the `prot-coding` skill, add the hard trigger to `AGENTS.md`, scaffold `prot/effects.yaml`, and stop to draft your initial Inbound specs for approval.
+### Option B: Manual Setup (4 Steps)
 
-### Option B: Manual Setup (3 Steps)
-
-1. **Install the skill** by copying [`skills/prot-coding/SKILL.md`](skills/prot-coding/SKILL.md) into your agent's skill directory (e.g., `.cursor/skills/prot-coding/SKILL.md`, `.claude/skills/prot-coding/SKILL.md`, or `.agents/skills/prot-coding/SKILL.md`).
-2. **Add the single-line hard trigger** from [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md) to your repository's `AGENTS.md`:
-   ```markdown
-   ALL design, implementation, and verification tasks MUST load and strictly enforce the `prot-coding` skill against `prot/`; any undeclared interface behavior or unwhitelisted effect is a hard failure.
-   ```
-3. **Create `prot/`** and copy [`templates/prot/effects.yaml`](templates/prot/effects.yaml) to `prot/effects.yaml`, then add your standard Inbound spec(s).
+1. **Install the skill:** Copy [`skills/prot-coding/SKILL.md`](skills/prot-coding/SKILL.md) to your agent's skill directory (`.cursor/skills/prot-coding/SKILL.md`, `.claude/skills/prot-coding/SKILL.md`, or `.agents/skills/prot-coding/SKILL.md`).
+2. **Install the validator & schema:** Copy [`tools/prot_validate.py`](tools/prot_validate.py) and [`schemas/effects.schema.json`](schemas/effects.schema.json) into your repository.
+3. **Add the hard trigger** from [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md) to `AGENTS.md`.
+4. **Scaffold `prot/`:** Copy [`templates/prot/effects.yaml`](templates/prot/effects.yaml) and [`templates/prot/behavior.md`](templates/prot/behavior.md), add your standard Inbound spec(s), and run `python3 tools/prot_validate.py prot/ --strict-warnings`.
 
 ---
 
 ## Examples
 
-- **CLI Tool (`envlint`):** [`examples/cli-tool/prot/envlint.1.scd`](examples/cli-tool/prot/envlint.1.scd) + [`examples/cli-tool/prot/effects.yaml`](examples/cli-tool/prot/effects.yaml) — A `.env` validator specified as a POSIX `man` page (`scdoc`) with strict read-only filesystem and `NO_COLOR`-only environment whitelists.
-- **HTTP / REST API (`bookmarks-api`):** [`examples/http-api/prot/openapi.yaml`](examples/http-api/prot/openapi.yaml) + [`examples/http-api/prot/effects.yaml`](examples/http-api/prot/effects.yaml) — A bookmark service specified in OpenAPI 3.1.0 with RFC 9457 error contracts, idempotency keys, and explicit database/clock/random/OTLP effect boundaries.
+- **CLI Tool (`envlint`):** [`examples/cli-tool/prot/envlint.1.scd`](examples/cli-tool/prot/envlint.1.scd) + [`examples/cli-tool/prot/behavior.md`](examples/cli-tool/prot/behavior.md) + [`examples/cli-tool/prot/effects.yaml`](examples/cli-tool/prot/effects.yaml) — A `.env` validator specified as a POSIX `man` page (`scdoc`) with 7 EARS requirements, 3 PBT invariants, and strict read-only filesystem / `NO_COLOR`-only effects.
+- **HTTP / REST API (`bookmarks-api`):** [`examples/http-api/prot/openapi.yaml`](examples/http-api/prot/openapi.yaml) + [`examples/http-api/prot/behavior.md`](examples/http-api/prot/behavior.md) + [`examples/http-api/prot/effects.yaml`](examples/http-api/prot/effects.yaml) + [`examples/http-api/prot/changes/add-tag-delete/delta.md`](examples/http-api/prot/changes/add-tag-delete/delta.md) — A bookmark service specified in OpenAPI 3.1.0 with RFC 9457 error contracts, formal idempotency & ordering invariants, explicit DB/clock/random/OTLP effects, and a validated additive Delta proposal.
 
 ---
 
@@ -117,20 +149,33 @@ The agent will automatically install the `prot-coding` skill, add the hard trigg
 
 ```text
 .
-├── README.md                          # Human manifesto and overview
-├── BOOTSTRAP.md                       # Deterministic setup runbook for AI agents
+├── README.md                              # Manifesto, architecture, and reference
+├── BOOTSTRAP.md                           # Deterministic setup runbook for AI agents
+├── schemas/
+│   └── effects.schema.json                # JSON Schema Draft 2020-12 for prot/effects.yaml
+├── tools/
+│   └── prot_validate.py                   # Zero-dependency strict validator & traceability engine
+├── tests/
+│   └── test_prot_validate.py              # Validator test suite
 ├── skills/
 │   └── prot-coding/
-│       └── SKILL.md                   # Complete prot-coding agent skill
+│       └── SKILL.md                       # Strict Protocol Coding agent skill (5-Gate protocol)
 ├── templates/
-│   ├── AGENTS.snippet.md              # Single-line AGENTS.md hard trigger
+│   ├── AGENTS.snippet.md                  # Single-line AGENTS.md hard trigger
 │   └── prot/
-│       └── effects.yaml               # Default-deny effects manifest template
+│       ├── behavior.md                    # EARS + GIVEN/WHEN/THEN + Invariants template
+│       ├── delta.md                       # OpenSpec-inspired Delta proposal template
+│       └── effects.yaml                   # Default-deny effects manifest template
 └── examples/
     ├── cli-tool/prot/
-    │   ├── envlint.1.scd              # POSIX man page (scdoc) example
+    │   ├── envlint.1.scd                  # POSIX man page (scdoc) example
+    │   ├── behavior.md                    # Strict behavioral spec + PBT invariants
     │   └── effects.yaml
     └── http-api/prot/
-        ├── openapi.yaml               # OpenAPI 3.1.0 example
-        └── effects.yaml
+        ├── openapi.yaml                   # OpenAPI 3.1.0 example
+        ├── behavior.md                    # Strict behavioral spec + PBT invariants
+        ├── effects.yaml
+        └── changes/
+            └── add-tag-delete/
+                └── delta.md               # Validated additive Delta proposal example
 ```
