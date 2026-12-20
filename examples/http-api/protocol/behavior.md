@@ -93,7 +93,7 @@ WHEN `DELETE /v1/bookmarks/{id}` is requested with a valid UUID, the bookmarks-a
 
 ### Requirement: REQ-BM-007 Strict payload validation
 
-IF a request contains unknown JSON properties, missing required fields, or constraint violations declared in `prot/openapi.yaml`, THEN the bookmarks-api SHALL reject it with HTTP `400` `ProblemDetails` without leaking internal stack traces.
+IF a request contains unknown JSON properties, missing required fields, or constraint violations declared in `protocol/openapi.yaml`, THEN the bookmarks-api SHALL reject it with HTTP `400` `ProblemDetails` without leaking internal stack traces.
 
 #### Scenario: Unknown field in create request
 - **GIVEN** the bookmarks-api is running
@@ -106,7 +106,7 @@ IF a request contains unknown JSON properties, missing required fields, or const
 - **Category:** `format`
 - **Verification:** `contract`
 
-The bookmarks-api SHALL only emit JSON payloads that satisfy `additionalProperties: false` and all schema constraints in `prot/openapi.yaml`.
+The bookmarks-api SHALL only emit JSON payloads that satisfy `additionalProperties: false` and all schema constraints in `protocol/openapi.yaml`.
 
 ### Invariant: INV-BM-002 Descending creation order
 - **Category:** `ordering`

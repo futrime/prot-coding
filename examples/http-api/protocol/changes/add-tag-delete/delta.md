@@ -11,7 +11,7 @@ Allow clients to delete all bookmarks matching a specific tag in a single reques
 
 ## Inbound Contract Diff
 
-- Add `DELETE /v1/bookmarks?tag=<tag>` (`operationId: deleteBookmarksByTag`) to `prot/openapi.yaml`, requiring query parameter `tag` (`minLength: 1`, `maxLength: 64`) and returning HTTP `200` with `{"deleted": <integer>}` or HTTP `400` `ProblemDetails`.
+- Add `DELETE /v1/bookmarks?tag=<tag>` (`operationId: deleteBookmarksByTag`) to `protocol/openapi.yaml`, requiring query parameter `tag` (`minLength: 1`, `maxLength: 64`) and returning HTTP `200` with `{"deleted": <integer>}` or HTTP `400` `ProblemDetails`.
 
 ## Outbound Effects Diff
 

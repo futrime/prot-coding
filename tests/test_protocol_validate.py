@@ -1,4 +1,4 @@
-"""Unit tests for `skills/prot-coding/scripts/prot_validate.py`."""
+"""Unit tests for `skills/protocol-coding/scripts/protocol_validate.py`."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO_ROOT / "skills" / "prot-coding"
+SKILL_DIR = REPO_ROOT / "skills" / "protocol-coding"
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 
-import prot_validate as pv  # noqa: E402
+import protocol_validate as pv  # noqa: E402
 
 
 VALID_EFFECTS = """\
@@ -99,33 +99,33 @@ The demo-unit SHALL return identical output bytes for identical inputs across re
 """
 
 
-def make_valid_prot_dir(base: Path) -> Path:
-    prot = base / "prot"
-    prot.mkdir(parents=True, exist_ok=True)
-    (prot / "openapi.yaml").write_text(VALID_OPENAPI, encoding="utf-8")
-    (prot / "effects.yaml").write_text(VALID_EFFECTS, encoding="utf-8")
-    (prot / "behavior.md").write_text(VALID_BEHAVIOR, encoding="utf-8")
-    return prot
+def make_valid_protocol_dir(base: Path) -> Path:
+    protocol_dir = base / "protocol"
+    protocol_dir.mkdir(parents=True, exist_ok=True)
+    (protocol_dir / "openapi.yaml").write_text(VALID_OPENAPI, encoding="utf-8")
+    (protocol_dir / "effects.yaml").write_text(VALID_EFFECTS, encoding="utf-8")
+    (protocol_dir / "behavior.md").write_text(VALID_BEHAVIOR, encoding="utf-8")
+    return protocol_dir
 
 
-class TestProtValidateExamples(unittest.TestCase):
+class TestProtocolValidateExamples(unittest.TestCase):
     def test_cli_example_passes_strict(self) -> None:
-        report = pv.validate_prot_dir(REPO_ROOT / "examples/cli-tool/prot")
+        report = pv.validate_protocol_dir(REPO_ROOT / "examples/cli-tool/protocol")
         self.assertTrue(report.passed(strict_warnings=True), pv.format_human_report(report, True))
         self.assertEqual(len(report.requirements), 7)
         self.assertEqual(len(report.invariants), 3)
         self.assertEqual(len(report.out_of_scope), 3)
 
     def test_http_api_example_and_active_delta_pass_strict(self) -> None:
-        report = pv.validate_prot_dir(REPO_ROOT / "examples/http-api/prot")
+        report = pv.validate_protocol_dir(REPO_ROOT / "examples/http-api/protocol")
         self.assertTrue(report.passed(strict_warnings=True), pv.format_human_report(report, True))
         self.assertEqual(len(report.requirements), 7)
         self.assertEqual(len(report.invariants), 4)
 
     def test_fallback_yaml_parser_matches_examples(self) -> None:
         for example in ("cli-tool", "http-api"):
-            report = pv.validate_prot_dir(
-                REPO_ROOT / f"examples/{example}/prot",
+            report = pv.validate_protocol_dir(
+                REPO_ROOT / f"examples/{example}/protocol",
                 force_fallback_yaml=True,
             )
             self.assertTrue(report.passed(strict_warnings=True), pv.format_human_report(report, True))
@@ -134,32 +134,32 @@ class TestProtValidateExamples(unittest.TestCase):
 class TestEffectsValidation(unittest.TestCase):
     def test_missing_surface_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_EFFECTS.replace("  tmpdir: false\n", "")
-            (prot / "effects.yaml").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot, force_fallback_yaml=True)
+            (protocol_dir / "effects.yaml").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir, force_fallback_yaml=True)
             codes = {i.code for i in report.errors}
             self.assertIn("EFFECTS_MISSING_KEY", codes)
 
     def test_unknown_key_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_EFFECTS + "\nextra_surface: true\n"
-            (prot / "effects.yaml").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "effects.yaml").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("EFFECTS_UNKNOWN_KEY", codes)
 
     def test_invalid_env_and_endpoint_and_version_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = (
                 VALID_EFFECTS.replace("version: 1", "version: true")
                 .replace('"LOG_LEVEL"', '"lowercase_env"')
                 .replace('"https://api.example.com:443/v1/*"', '"api.example.com:443"')
             )
-            (prot / "effects.yaml").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot, force_fallback_yaml=True)
+            (protocol_dir / "effects.yaml").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir, force_fallback_yaml=True)
             codes = {i.code for i in report.errors}
             self.assertIn("EFFECTS_INVALID_VERSION", codes)
             self.assertIn("EFFECTS_INVALID_ENV", codes)
@@ -167,10 +167,10 @@ class TestEffectsValidation(unittest.TestCase):
 
     def test_duplicate_list_entry_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_EFFECTS.replace('    - "LOG_LEVEL"', '    - "LOG_LEVEL"\n    - "LOG_LEVEL"')
-            (prot / "effects.yaml").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "effects.yaml").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("EFFECTS_DUPLICATE_ENTRY", codes)
 
@@ -178,48 +178,48 @@ class TestEffectsValidation(unittest.TestCase):
 class TestBehaviorValidation(unittest.TestCase):
     def test_non_ears_and_vague_term_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_BEHAVIOR.replace(
                 "WHEN a valid request arrives, the demo-unit SHALL return HTTP `200` with the normalized payload.",
                 "Handle incoming requests gracefully and return something.",
             )
-            (prot / "behavior.md").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "behavior.md").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("BEHAVIOR_REQ_EARS", codes)
             self.assertIn("BEHAVIOR_VAGUE_TERM", codes)
 
     def test_if_without_then_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_BEHAVIOR.replace(
                 "IF the request body is empty, THEN the demo-unit SHALL return HTTP `400` without mutating state.",
                 "IF the request body is empty, the demo-unit SHALL return HTTP `400`.",
             )
-            (prot / "behavior.md").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "behavior.md").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("BEHAVIOR_REQ_EARS", codes)
 
     def test_missing_scenario_and_wrong_heading_level_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_BEHAVIOR.replace("#### Scenario: Normal echo", "##### Scenario: Normal echo")
-            (prot / "behavior.md").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "behavior.md").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("BEHAVIOR_SCENARIO_LEVEL", codes)
             self.assertIn("BEHAVIOR_NO_SCENARIO", codes)
 
     def test_inbound_missing_and_incomplete_man_page_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
-            (prot / "openapi.yaml").unlink()
-            report = pv.validate_prot_dir(prot)
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
+            (protocol_dir / "openapi.yaml").unlink()
+            report = pv.validate_protocol_dir(protocol_dir)
             self.assertIn("INBOUND_MISSING", {i.code for i in report.errors})
 
-            (prot / "demo.1.scd").write_text("demo(1)\n\n# NAME\n\ndemo - test\n", encoding="utf-8")
-            report2 = pv.validate_prot_dir(prot)
+            (protocol_dir / "demo.1.scd").write_text("demo(1)\n\n# NAME\n\ndemo - test\n", encoding="utf-8")
+            report2 = pv.validate_protocol_dir(protocol_dir)
             self.assertIn("INBOUND_MAN_SECTIONS", {i.code for i in report2.errors})
 
     def test_effects_json_schema_is_valid_json(self) -> None:
@@ -229,19 +229,19 @@ class TestBehaviorValidation(unittest.TestCase):
 
     def test_scenario_missing_then_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_BEHAVIOR.replace("- **THEN** HTTP `400` is returned", "- **AND** something happens")
-            (prot / "behavior.md").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "behavior.md").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("BEHAVIOR_SCENARIO_NO_THEN", codes)
 
     def test_invalid_invariant_metadata_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
             bad = VALID_BEHAVIOR.replace("`determinism`", "`speed`").replace("`pbt`", "`manual`")
-            (prot / "behavior.md").write_text(bad, encoding="utf-8")
-            report = pv.validate_prot_dir(prot)
+            (protocol_dir / "behavior.md").write_text(bad, encoding="utf-8")
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("BEHAVIOR_INV_CATEGORY", codes)
             self.assertIn("BEHAVIOR_INV_VERIFICATION", codes)
@@ -250,8 +250,8 @@ class TestBehaviorValidation(unittest.TestCase):
 class TestDeltaValidation(unittest.TestCase):
     def test_breaking_without_migration_and_existing_added_id_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            prot = make_valid_prot_dir(Path(tmp))
-            delta_dir = prot / "changes" / "bad-change"
+            protocol_dir = make_valid_protocol_dir(Path(tmp))
+            delta_dir = protocol_dir / "changes" / "bad-change"
             delta_dir.mkdir(parents=True)
             (delta_dir / "delta.md").write_text(
                 """\
@@ -288,7 +288,7 @@ WHEN triggered, the demo-unit SHALL respond.
 """,
                 encoding="utf-8",
             )
-            report = pv.validate_prot_dir(prot)
+            report = pv.validate_protocol_dir(protocol_dir)
             codes = {i.code for i in report.errors}
             self.assertIn("DELTA_BREAKING_MIGRATION", codes)
             self.assertIn("DELTA_ADDED_EXISTS", codes)
@@ -300,14 +300,14 @@ class TestTraceabilityAndCli(unittest.TestCase):
     def test_traceability_full_coverage_passes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            prot = make_valid_prot_dir(base)
+            protocol_dir = make_valid_protocol_dir(base)
             tests_dir = base / "tests"
             tests_dir.mkdir()
             (tests_dir / "test_blackbox.py").write_text(
                 "# Covers REQ-DEMO-001, REQ-DEMO-002, INV-DEMO-001\n",
                 encoding="utf-8",
             )
-            report = pv.validate_prot_dir(prot, test_paths=[tests_dir])
+            report = pv.validate_protocol_dir(protocol_dir, test_paths=[tests_dir])
             self.assertTrue(report.passed(strict_warnings=True), pv.format_human_report(report, True))
             assert report.traceability is not None
             self.assertEqual(report.traceability["coverage_percent"], 100.0)
@@ -315,14 +315,14 @@ class TestTraceabilityAndCli(unittest.TestCase):
     def test_traceability_uncovered_and_orphan_fail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            prot = make_valid_prot_dir(base)
+            protocol_dir = make_valid_protocol_dir(base)
             tests_dir = base / "tests"
             tests_dir.mkdir()
             (tests_dir / "test_blackbox.py").write_text(
                 "# Covers REQ-DEMO-001 and stale REQ-DEMO-999\n",
                 encoding="utf-8",
             )
-            report = pv.validate_prot_dir(prot, test_paths=[tests_dir])
+            report = pv.validate_protocol_dir(protocol_dir, test_paths=[tests_dir])
             codes = {i.code for i in report.errors}
             self.assertIn("TRACE_UNCOVERED", codes)
             self.assertIn("TRACE_ORPHAN_TAG", codes)
@@ -335,10 +335,11 @@ class TestTraceabilityAndCli(unittest.TestCase):
 
         buf = io.StringIO()
         with redirect_stdout(buf):
-            rc = pv.main([str(REPO_ROOT / "examples/http-api/prot"), "--json"])
+            rc = pv.main([str(REPO_ROOT / "examples/http-api/protocol"), "--json"])
         self.assertEqual(rc, 0)
         payload = json.loads(buf.getvalue())
         self.assertEqual(payload["status"], "pass")
+        self.assertIn("protocol_dir", payload)
         self.assertEqual(payload["summary"]["requirements_count"], 7)
 
 
