@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Strict machine validator for Protocol Coding (`prot/`).
+"""Strict machine validator for Protocol Coding (`protocol/`).
 
 Zero external dependencies (Python 3.9+ stdlib; uses PyYAML if installed, with a
-built-in strict YAML subset fallback for `prot/effects.yaml`).
+built-in strict YAML subset fallback for `protocol/effects.yaml`).
 
 Validates:
-  1. Canonical Inbound interface specs under `prot/`
-  2. Default-deny `prot/effects.yaml` against `schemas/effects.schema.json` rules
-  3. Strict `prot/behavior.md` (EARS + RFC 2119 + GIVEN/WHEN/THEN + Invariants + Out of Scope)
-  4. Delta change proposals (`--delta` or active `prot/changes/*/delta.md`)
+  1. Canonical Inbound interface specs under `protocol/`
+  2. Default-deny `protocol/effects.yaml` against `schemas/effects.schema.json` rules
+  3. Strict `protocol/behavior.md` (EARS + RFC 2119 + GIVEN/WHEN/THEN + Invariants + Out of Scope)
+  4. Delta change proposals (`--delta` or active `protocol/changes/*/delta.md`)
   5. Requirement & Invariant test traceability matrix (`--tests`)
 """
 
@@ -163,7 +163,7 @@ class Issue:
 
 @dataclass
 class ValidationReport:
-    prot_dir: str
+    protocol_dir: str
     issues: list[Issue] = field(default_factory=list)
     inbound_files: list[str] = field(default_factory=list)
     requirements: dict[str, str] = field(default_factory=dict)
@@ -195,7 +195,7 @@ class ValidationReport:
     def to_dict(self, strict_warnings: bool = False) -> dict[str, Any]:
         result: dict[str, Any] = {
             "status": "pass" if self.passed(strict_warnings) else "fail",
-            "prot_dir": self.prot_dir,
+            "protocol_dir": self.protocol_dir,
             "summary": {
                 "inbound_files": self.inbound_files,
                 "requirements_count": len(self.requirements),
@@ -304,7 +304,7 @@ def _parse_yaml_scalar(text: str) -> Any:
 
 
 def parse_simple_yaml(text: str) -> Any:
-    """Parse the YAML subset used by `prot/effects.yaml` without external deps."""
+    """Parse the YAML subset used by `protocol/effects.yaml` without external deps."""
     lines: list[tuple[int, int, str]] = []
     for lineno, raw in enumerate(text.splitlines(), start=1):
         cleaned = _strip_yaml_comment(raw)
@@ -443,10 +443,10 @@ def is_valid_ears(statement: str) -> tuple[bool, str]:
 # 1. Inbound Validation
 # ---------------------------------------------------------------------------
 
-def validate_inbound(prot_dir: Path, report: ValidationReport) -> None:
+def validate_inbound(protocol_dir: Path, report: ValidationReport) -> None:
     inbound: list[Path] = []
 
-    for child in sorted(prot_dir.iterdir()):
+    for child in sorted(protocol_dir.iterdir()):
         if child.name in ("effects.yaml", "behavior.md", "changes") or child.name.startswith("."):
             continue
         if child.is_file():
@@ -466,13 +466,13 @@ def validate_inbound(prot_dir: Path, report: ValidationReport) -> None:
     if not inbound:
         report.error(
             "INBOUND_MISSING",
-            str(prot_dir),
-            "No canonical Inbound interface specification found in `prot/` "
+            str(protocol_dir),
+            "No canonical Inbound interface specification found in `protocol/` "
             "(expected OpenAPI, AsyncAPI, OpenRPC, Protobuf, GraphQL, POSIX man `.1`/`.1.scd`, `sdk/*`, or `schemas/*`).",
         )
         return
 
-    report.inbound_files = [str(p.relative_to(prot_dir)) for p in inbound]
+    report.inbound_files = [str(p.relative_to(protocol_dir)) for p in inbound]
 
     for spec in inbound:
         rel = str(spec)
@@ -510,7 +510,7 @@ def validate_inbound(prot_dir: Path, report: ValidationReport) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Outbound Effects Validation (`prot/effects.yaml`)
+# 2. Outbound Effects Validation (`protocol/effects.yaml`)
 # ---------------------------------------------------------------------------
 
 def validate_effects(
@@ -521,7 +521,7 @@ def validate_effects(
 ) -> None:
     rel = str(effects_path)
     if not effects_path.is_file():
-        report.error("EFFECTS_MISSING", rel, "Mandatory `prot/effects.yaml` file is missing.")
+        report.error("EFFECTS_MISSING", rel, "Mandatory `protocol/effects.yaml` file is missing.")
         return
 
     try:
@@ -531,7 +531,7 @@ def validate_effects(
         return
 
     if not isinstance(data, dict):
-        report.error("EFFECTS_TYPE_ERROR", rel, "Top-level `prot/effects.yaml` must be a YAML mapping.")
+        report.error("EFFECTS_TYPE_ERROR", rel, "Top-level `protocol/effects.yaml` must be a YAML mapping.")
         return
 
     expected_top = {"version", "unit", *EFFECTS_SCHEMA_SPEC.keys()}
@@ -613,7 +613,7 @@ def validate_effects(
 
 
 # ---------------------------------------------------------------------------
-# 3. Behavioral Specification Validation (`prot/behavior.md`)
+# 3. Behavioral Specification Validation (`protocol/behavior.md`)
 # ---------------------------------------------------------------------------
 
 def _validate_requirement_blocks(
@@ -915,7 +915,7 @@ def _validate_invariant_blocks(
 def validate_behavior(behavior_path: Path, report: ValidationReport) -> None:
     rel = str(behavior_path)
     if not behavior_path.is_file():
-        report.error("BEHAVIOR_MISSING", rel, "Mandatory `prot/behavior.md` specification is missing.")
+        report.error("BEHAVIOR_MISSING", rel, "Mandatory `protocol/behavior.md` specification is missing.")
         return
 
     raw = behavior_path.read_text(encoding="utf-8")
@@ -1046,14 +1046,14 @@ def validate_delta(
                     report.error(
                         "DELTA_ADDED_EXISTS",
                         rel,
-                        f"ADDED requirement `{req_id}` already exists in `prot/behavior.md`; use `MODIFIED Requirements`.",
+                        f"ADDED requirement `{req_id}` already exists in `protocol/behavior.md`; use `MODIFIED Requirements`.",
                         start,
                     )
                 if op == "MODIFIED Requirements" and base_reqs and req_id not in base_reqs:
                     report.error(
                         "DELTA_MODIFIED_MISSING",
                         rel,
-                        f"MODIFIED requirement `{req_id}` does not exist in `prot/behavior.md`; use `ADDED Requirements`.",
+                        f"MODIFIED requirement `{req_id}` does not exist in `protocol/behavior.md`; use `ADDED Requirements`.",
                         start,
                     )
 
@@ -1066,14 +1066,14 @@ def validate_delta(
                     report.error(
                         "DELTA_ADDED_EXISTS",
                         rel,
-                        f"ADDED invariant `{inv_id}` already exists in `prot/behavior.md`.",
+                        f"ADDED invariant `{inv_id}` already exists in `protocol/behavior.md`.",
                         start,
                     )
                 if op == "MODIFIED Invariants" and base_invs and inv_id not in base_invs:
                     report.error(
                         "DELTA_MODIFIED_MISSING",
                         rel,
-                        f"MODIFIED invariant `{inv_id}` does not exist in `prot/behavior.md`.",
+                        f"MODIFIED invariant `{inv_id}` does not exist in `protocol/behavior.md`.",
                         start,
                     )
 
@@ -1102,7 +1102,7 @@ def validate_delta(
                     report.error(
                         "DELTA_REMOVED_MISSING",
                         rel,
-                        f"REMOVED item `{item_id}` does not exist in `prot/behavior.md`.",
+                        f"REMOVED item `{item_id}` does not exist in `protocol/behavior.md`.",
                         hdr_ln,
                     )
                 if not any(REMOVED_REASON_RE.match(l) for _, l in blk):
@@ -1143,7 +1143,7 @@ def validate_delta(
                         report.error(
                             "DELTA_RENAMED_MISSING",
                             rel,
-                            f"RENAMED requirement `{fid}` does not exist in `prot/behavior.md`.",
+                            f"RENAMED requirement `{fid}` does not exist in `protocol/behavior.md`.",
                             fln,
                         )
 
@@ -1192,7 +1192,7 @@ def validate_traceability(test_paths: list[Path], report: ValidationReport) -> N
             uncovered.append(item_id)
             report.error(
                 "TRACE_UNCOVERED",
-                report.prot_dir,
+                report.protocol_dir,
                 f"Declared spec ID `{item_id}` has no covering test trace tag in provided test path(s).",
             )
 
@@ -1201,7 +1201,7 @@ def validate_traceability(test_paths: list[Path], report: ValidationReport) -> N
         report.error(
             "TRACE_ORPHAN_TAG",
             files_str,
-            f"Test references undeclared spec ID `{orphan_id}` (not found in `prot/behavior.md`).",
+            f"Test references undeclared spec ID `{orphan_id}` (not found in `protocol/behavior.md`).",
         )
 
     total = len(declared)
@@ -1221,27 +1221,27 @@ def validate_traceability(test_paths: list[Path], report: ValidationReport) -> N
 # Entrypoint & Human-Readable Output
 # ---------------------------------------------------------------------------
 
-def validate_prot_dir(
-    prot_dir: Path,
+def validate_protocol_dir(
+    protocol_dir: Path,
     *,
     test_paths: list[Path] | None = None,
     delta_paths: list[Path] | None = None,
     check_active_deltas: bool = True,
     force_fallback_yaml: bool = False,
 ) -> ValidationReport:
-    report = ValidationReport(prot_dir=str(prot_dir))
+    report = ValidationReport(protocol_dir=str(protocol_dir))
 
-    if not prot_dir.is_dir():
-        report.error("PROT_DIR_MISSING", str(prot_dir), f"Protocol directory does not exist: {prot_dir}")
+    if not protocol_dir.is_dir():
+        report.error("PROTOCOL_DIR_MISSING", str(protocol_dir), f"Protocol directory does not exist: {protocol_dir}")
         return report
 
-    validate_inbound(prot_dir, report)
-    validate_effects(prot_dir / "effects.yaml", report, force_fallback_yaml=force_fallback_yaml)
-    validate_behavior(prot_dir / "behavior.md", report)
+    validate_inbound(protocol_dir, report)
+    validate_effects(protocol_dir / "effects.yaml", report, force_fallback_yaml=force_fallback_yaml)
+    validate_behavior(protocol_dir / "behavior.md", report)
 
     deltas_to_check: list[Path] = []
     if check_active_deltas:
-        changes_dir = prot_dir / "changes"
+        changes_dir = protocol_dir / "changes"
         if changes_dir.is_dir():
             deltas_to_check.extend(sorted(changes_dir.glob("*/delta.md")))
     if delta_paths:
@@ -1261,7 +1261,7 @@ def validate_prot_dir(
 def format_human_report(report: ValidationReport, strict_warnings: bool = False) -> str:
     lines: list[str] = []
     status = "PASS" if report.passed(strict_warnings) else "FAIL"
-    lines.append(f"Protocol Coding Validation: {status} ({report.prot_dir})")
+    lines.append(f"Protocol Coding Validation: {status} ({report.protocol_dir})")
     lines.append(
         f"  Inbound specs : {', '.join(report.inbound_files) if report.inbound_files else '(none)'}"
     )
@@ -1297,13 +1297,13 @@ def format_human_report(report: ValidationReport, strict_warnings: bool = False)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Strict validator for Protocol Coding (`prot/`) specs, effects, deltas, and test traceability."
+        description="Strict validator for Protocol Coding (`protocol/`) specs, effects, deltas, and test traceability."
     )
     parser.add_argument(
-        "prot_dir",
+        "protocol_dir",
         nargs="?",
-        default="prot",
-        help="Path to the `prot/` directory (default: ./prot).",
+        default="protocol",
+        help="Path to the `protocol/` directory (default: ./protocol).",
     )
     parser.add_argument(
         "--tests",
@@ -1315,12 +1315,12 @@ def main(argv: list[str] | None = None) -> int:
         "--delta",
         action="append",
         default=[],
-        help="Explicit path to a `delta.md` change proposal to validate against `prot/behavior.md` (repeatable).",
+        help="Explicit path to a `delta.md` change proposal to validate against `protocol/behavior.md` (repeatable).",
     )
     parser.add_argument(
         "--no-active-deltas",
         action="store_true",
-        help="Skip automatic validation of `prot/changes/*/delta.md`.",
+        help="Skip automatic validation of `protocol/changes/*/delta.md`.",
     )
     parser.add_argument(
         "--strict-warnings",
@@ -1335,8 +1335,8 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
-    report = validate_prot_dir(
-        Path(args.prot_dir),
+    report = validate_protocol_dir(
+        Path(args.protocol_dir),
         test_paths=[Path(p) for p in args.tests] if args.tests else None,
         delta_paths=[Path(p) for p in args.delta] if args.delta else None,
         check_active_deltas=not args.no_active_deltas,

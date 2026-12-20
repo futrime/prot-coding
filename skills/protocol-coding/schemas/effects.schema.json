@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/futrime/prot-coding/main/skills/prot-coding/schemas/effects.schema.json",
+  "$id": "https://raw.githubusercontent.com/futrime/protocol-coding/main/skills/protocol-coding/schemas/effects.schema.json",
   "title": "Protocol Coding Outbound Effects Manifest",
   "description": "Default-deny manifest declaring every external side effect a software unit is permitted to perform across six orthogonal surfaces.",
   "type": "object",

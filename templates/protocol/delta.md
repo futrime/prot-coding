@@ -11,11 +11,11 @@
 
 ## Inbound Contract Diff
 
-- <Describe exact changes to Inbound files in `prot/` (e.g., new endpoint in `prot/openapi.yaml`, new flag in `prot/<cmd>.1.scd`), or `None`.>
+- <Describe exact changes to Inbound files in `protocol/` (e.g., new endpoint in `protocol/openapi.yaml`, new flag in `protocol/<cmd>.1.scd`), or `None`.>
 
 ## Outbound Effects Diff
 
-- <Describe exact additions/removals to `prot/effects.yaml`, or `None`.>
+- <Describe exact additions/removals to `protocol/effects.yaml`, or `None`.>
 
 ## ADDED Requirements
 
@@ -51,4 +51,4 @@ WHEN <observable trigger>, the <unit-name> SHALL <single observable response>.
 
 ## ADDED Invariants
 
-<!-- Optional. Follow the same Invariant format as prot/behavior.md. Remove if unused. -->
+<!-- Optional. Follow the same Invariant format as protocol/behavior.md. Remove if unused. -->
