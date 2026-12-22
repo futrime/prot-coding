@@ -8,20 +8,12 @@ Execute the following 4 steps in order inside the **target repository** (the rep
 
 ## Step 1: Install the Self-Contained `protocol-coding` Skill Bundle
 
-Detect which skills directory convention the target repository already uses (check in order):
-
-1. `.cursor/skills/`
-2. `.claude/skills/`
-3. `.agents/skills/`
-4. `skills/`
-
-- If one of these directories already exists, use it.
-- If none exists, pick the directory native to your agent harness (e.g., `.cursor/skills/` for Cursor, `.claude/skills/` for Claude Code, `.agents/skills/` for Codex/generic) or fall back to `skills/`.
+Use `.agents/skills/protocol-coding/` as the **canonical single source of truth** (the cross-agent standard read by Codex, OpenCode, Devin, Grok, Kimi, Qwen, etc.).
 
 Copy the entire [`skills/protocol-coding/`](skills/protocol-coding/) directory verbatim (including `SKILL.md`, `scripts/protocol_validate.py`, and `schemas/effects.schema.json`) to:
 
 ```text
-<skills-dir>/protocol-coding/
+.agents/skills/protocol-coding/
 ├── SKILL.md
 ├── scripts/
 │   └── protocol_validate.py
@@ -29,11 +21,27 @@ Copy the entire [`skills/protocol-coding/`](skills/protocol-coding/) directory v
     └── effects.schema.json
 ```
 
-This keeps the entire `protocol-coding` framework self-contained inside a single skill directory with zero root-level `tools/` or `schemas/` clutter.
+### Multi-Agent Symlinks (Recommended)
+
+Because Claude Code reads `.claude/skills/` (not `.agents/skills/`) and Cursor / `cursor-agent` CLI reads `.cursor/skills/`, create relative symlinks from each harness-specific directory to the canonical bundle:
+
+- `.claude/skills/protocol-coding` -> `../../.agents/skills/protocol-coding` (for Claude Code)
+- `.cursor/skills/protocol-coding` -> `../../.agents/skills/protocol-coding` (for Cursor IDE / `cursor-agent` CLI)
+
+```bash
+mkdir -p .claude/skills .cursor/skills
+ln -s ../../.agents/skills/protocol-coding .claude/skills/protocol-coding
+ln -s ../../.agents/skills/protocol-coding .cursor/skills/protocol-coding
+```
+
+- **Migrating an existing single-harness install:** If the target repository already has `protocol-coding/` only under `.claude/skills/protocol-coding/` or `.cursor/skills/protocol-coding/`, move the canonical directory to `.agents/skills/protocol-coding/`, replace the old directory with a relative symlink (`../../.agents/skills/protocol-coding`), add the other harness symlink, and update any CI/linter/script paths to `.agents/skills/protocol-coding/scripts/protocol_validate.py`.
+- **Fallback without symlinks:** If the repository cannot use Git symlinks (e.g., Windows environments without symlink support or `core.symlinks = false`), keep `.agents/skills/protocol-coding/` canonical and mirror identical copies into the needed harness-specific directories (`.claude/skills/protocol-coding/`, `.cursor/skills/protocol-coding/`), or install only into the single harness directory used by the repo.
+
+This keeps the entire `protocol-coding` framework self-contained with zero root-level `tools/` or `schemas/` clutter.
 
 ---
 
-## Step 2: Wire the Hard Trigger in `AGENTS.md`
+## Step 2: Wire the Hard Trigger in `AGENTS.md` (and `CLAUDE.md`)
 
 Read [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md). Its exact content is:
 
@@ -41,9 +49,15 @@ Read [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md). Its exact con
 ALL design, implementation, and verification tasks MUST load and strictly enforce the `protocol-coding` skill against `protocol/` (Inbound interface specs, `protocol/behavior.md`, and `protocol/effects.yaml`); validate `protocol/` before coding, write black-box failing tests from `protocol/` first, and treat any undeclared interface behavior, unwhitelisted effect, or unapproved `protocol/` edit as a hard failure.
 ```
 
+Keep `AGENTS.md` as the primary hard trigger:
+
 - If `AGENTS.md` exists at the target repository root: append the line above unless an equivalent `protocol-coding` trigger is already present.
 - If `AGENTS.md` does not exist: create it containing that line.
-- If the target repository uses `CLAUDE.md` and does not reference `AGENTS.md`: add the same line to `CLAUDE.md` as well.
+
+For **Claude Code** compatibility (Claude Code natively reads `CLAUDE.md`, not `AGENTS.md`):
+
+- If `CLAUDE.md` exists and does not reference `AGENTS.md` (e.g., `@AGENTS.md`) or contain the trigger: add `@AGENTS.md` (or the trigger line above) to `CLAUDE.md`.
+- If `CLAUDE.md` does not exist and the target repository supports Claude Code: create a minimal `CLAUDE.md` containing `@AGENTS.md` so Claude Code inherits `AGENTS.md` without duplicating rules.
 
 ---
 
@@ -65,7 +79,7 @@ Create the `protocol/` directory at the target repository root (or at each indep
 4. Draft the initial Inbound specification(s), `protocol/behavior.md`, and minimal `protocol/effects.yaml`.
 5. Run the bundled machine validator and confirm exit code `0`:
    ```bash
-   python3 <skills-dir>/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings
+   python3 .agents/skills/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings
    ```
 6. **STOP.** Present the validated `protocol/` files (and any remaining clarifying questions) to the user and wait for explicit approval before writing or modifying any implementation code.
 
@@ -75,8 +89,9 @@ Create the `protocol/` directory at the target repository root (or at each indep
 
 Confirm all of the following before reporting completion:
 
-- [ ] `<skills-dir>/protocol-coding/` is installed verbatim (`SKILL.md`, `scripts/protocol_validate.py`, `schemas/effects.schema.json`).
-- [ ] `AGENTS.md` contains the single-line `protocol-coding` hard trigger.
+- [ ] `.agents/skills/protocol-coding/` is installed verbatim (`SKILL.md`, `scripts/protocol_validate.py`, `schemas/effects.schema.json`).
+- [ ] Relative multi-agent symlinks (`.claude/skills/protocol-coding` and `.cursor/skills/protocol-coding` -> `../../.agents/skills/protocol-coding`) are present, if applicable (or mirrored copies when symlinks are unsupported).
+- [ ] `AGENTS.md` contains the single-line `protocol-coding` hard trigger (and `CLAUDE.md` contains `@AGENTS.md` or the trigger if the repo supports Claude Code).
 - [ ] `protocol/` contains canonical Inbound spec(s), `protocol/behavior.md`, and `protocol/effects.yaml`.
-- [ ] `python3 <skills-dir>/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings` exits with status `0`.
+- [ ] `python3 .agents/skills/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings` exits with status `0`.
 - [ ] No implementation files were modified before the user approved `protocol/`.
