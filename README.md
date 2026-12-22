@@ -2,7 +2,7 @@
 
 > **AI Agents:** To configure Protocol Coding in your working repository, read and execute [`BOOTSTRAP.md`](BOOTSTRAP.md).
 
-**Protocol Coding** is a **strict black-box Spec Coding** methodology with an ultra-minimal footprint: installing it into a target repository adds only **one self-contained skill directory** (`<skills-dir>/protocol-coding/`) and **one trigger line in `AGENTS.md`**, governing your project strictly through `protocol/`.
+**Protocol Coding** is a **strict black-box Spec Coding** methodology with an ultra-minimal footprint: installing it into a target repository adds only **one canonical self-contained skill directory** (`.agents/skills/protocol-coding/`, with relative symlinks for `.claude/skills/` and `.cursor/skills/`) and **one trigger line in `AGENTS.md`** (plus `@AGENTS.md` in `CLAUDE.md` for Claude Code), governing your project strictly through `protocol/`.
 
 Mainstream Spec-Driven Development (SDD) tools (Spec Kit, OpenSpec, Kiro, BMAD) proved that specs must anchor AI coding—yet prose specs still suffer from interface drift, leaked internal architecture (`design.md`/`plan.md`), unbounded side effects, and prompt-only enforcement.
 
@@ -132,9 +132,14 @@ Read this Protocol Coding repository (start with BOOTSTRAP.md) and configure Pro
 
 ### Option B: Manual Setup (3 Steps)
 
-1. **Install the skill bundle:** Copy [`skills/protocol-coding/`](skills/protocol-coding/) into your agent's skill directory (`.cursor/skills/protocol-coding/`, `.claude/skills/protocol-coding/`, or `.agents/skills/protocol-coding/`).
-2. **Add the hard trigger** from [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md) to `AGENTS.md`.
-3. **Scaffold `protocol/`:** Copy [`templates/protocol/effects.yaml`](templates/protocol/effects.yaml) and [`templates/protocol/behavior.md`](templates/protocol/behavior.md), add your standard Inbound spec(s), and run `python3 <skills-dir>/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings`.
+1. **Install the skill bundle:** Copy [`skills/protocol-coding/`](skills/protocol-coding/) to `.agents/skills/protocol-coding/` as the canonical single source of truth, and create relative symlinks for Claude Code and Cursor:
+   ```bash
+   mkdir -p .claude/skills .cursor/skills
+   ln -s ../../.agents/skills/protocol-coding .claude/skills/protocol-coding
+   ln -s ../../.agents/skills/protocol-coding .cursor/skills/protocol-coding
+   ```
+2. **Add the hard trigger:** Add the line from [`templates/AGENTS.snippet.md`](templates/AGENTS.snippet.md) to `AGENTS.md`. For Claude Code, add `@AGENTS.md` to `CLAUDE.md` (creating a minimal `CLAUDE.md` if it does not exist).
+3. **Scaffold `protocol/`:** Copy [`templates/protocol/effects.yaml`](templates/protocol/effects.yaml) and [`templates/protocol/behavior.md`](templates/protocol/behavior.md), add your standard Inbound spec(s), and run `python3 .agents/skills/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings`.
 
 ---
 
