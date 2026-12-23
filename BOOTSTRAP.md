@@ -21,21 +21,19 @@ Copy the entire [`skills/protocol-coding/`](skills/protocol-coding/) directory v
     └── effects.schema.json
 ```
 
-### Multi-Agent Symlinks (Recommended)
+### Multi-Agent Symlink (Recommended)
 
-Because Claude Code reads `.claude/skills/` (not `.agents/skills/`) and Cursor / `cursor-agent` CLI reads `.cursor/skills/`, create relative symlinks from each harness-specific directory to the canonical bundle:
+Because Claude Code reads `.claude/skills/` (while `.agents/skills/` is read by Cursor, Codex, OpenCode, Devin, Grok, Kimi, Qwen, etc.), create a relative symlink from `.claude/skills/` to the canonical bundle:
 
 - `.claude/skills/protocol-coding` -> `../../.agents/skills/protocol-coding` (for Claude Code)
-- `.cursor/skills/protocol-coding` -> `../../.agents/skills/protocol-coding` (for Cursor IDE / `cursor-agent` CLI)
 
 ```bash
-mkdir -p .claude/skills .cursor/skills
+mkdir -p .claude/skills
 ln -s ../../.agents/skills/protocol-coding .claude/skills/protocol-coding
-ln -s ../../.agents/skills/protocol-coding .cursor/skills/protocol-coding
 ```
 
-- **Migrating an existing single-harness install:** If the target repository already has `protocol-coding/` only under `.claude/skills/protocol-coding/` or `.cursor/skills/protocol-coding/`, move the canonical directory to `.agents/skills/protocol-coding/`, replace the old directory with a relative symlink (`../../.agents/skills/protocol-coding`), add the other harness symlink, and update any CI/linter/script paths to `.agents/skills/protocol-coding/scripts/protocol_validate.py`.
-- **Fallback without symlinks:** If the repository cannot use Git symlinks (e.g., Windows environments without symlink support or `core.symlinks = false`), keep `.agents/skills/protocol-coding/` canonical and mirror identical copies into the needed harness-specific directories (`.claude/skills/protocol-coding/`, `.cursor/skills/protocol-coding/`), or install only into the single harness directory used by the repo.
+- **Migrating an existing single-harness install:** If the target repository already has `protocol-coding/` only under `.claude/skills/protocol-coding/`, move the canonical directory to `.agents/skills/protocol-coding/`, replace the old directory with a relative symlink (`../../.agents/skills/protocol-coding`), and update any CI/linter/script paths to `.agents/skills/protocol-coding/scripts/protocol_validate.py`.
+- **Fallback without symlinks:** If the repository cannot use Git symlinks (e.g., Windows environments without symlink support or `core.symlinks = false`), keep `.agents/skills/protocol-coding/` canonical and mirror an identical copy into `.claude/skills/protocol-coding/`, or install only into the single harness directory used by the repo.
 
 This keeps the entire `protocol-coding` framework self-contained with zero root-level `tools/` or `schemas/` clutter.
 
@@ -90,7 +88,7 @@ Create the `protocol/` directory at the target repository root (or at each indep
 Confirm all of the following before reporting completion:
 
 - [ ] `.agents/skills/protocol-coding/` is installed verbatim (`SKILL.md`, `scripts/protocol_validate.py`, `schemas/effects.schema.json`).
-- [ ] Relative multi-agent symlinks (`.claude/skills/protocol-coding` and `.cursor/skills/protocol-coding` -> `../../.agents/skills/protocol-coding`) are present, if applicable (or mirrored copies when symlinks are unsupported).
+- [ ] Relative symlink (`.claude/skills/protocol-coding` -> `../../.agents/skills/protocol-coding`) is present, if applicable (or a mirrored copy when symlinks are unsupported).
 - [ ] `AGENTS.md` contains the single-line `protocol-coding` hard trigger (and `CLAUDE.md` contains `@AGENTS.md` or the trigger if the repo supports Claude Code).
 - [ ] `protocol/` contains canonical Inbound spec(s), `protocol/behavior.md`, and `protocol/effects.yaml`.
 - [ ] `python3 .agents/skills/protocol-coding/scripts/protocol_validate.py protocol/ --strict-warnings` exits with status `0`.
